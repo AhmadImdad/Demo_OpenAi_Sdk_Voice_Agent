@@ -4,8 +4,11 @@ Each tool writes to Supabase immediately when called.
 Error handling: catch Supabase failures, log server-side, return graceful result.
 """
 
+import asyncio
 import logging
 from typing import Any
+from pipecat.adapters.schemas.function_schema import FunctionSchema
+from pipecat.adapters.schemas.tools_schema import ToolsSchema
 
 from db import supabase_client as db
 
@@ -21,24 +24,32 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "log_lead",
-            "description": "Log or update a lead with business name, contact name, or key learnings. Call as soon as you learn any of this information. Can be called multiple times to update.",
+            "description": "Log or update lead details (name, company, email, phone, notes). Call as soon as you learn any of this information.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "business_name": {
                         "type": "string",
-                        "description": "Name of the business, if known",
+                        "description": "Company or business name",
                     },
                     "contact_name": {
                         "type": "string",
-                        "description": "Name of the person on the call, if known",
+                        "description": "Caller's full or first name",
+                    },
+                    "email": {
+                        "type": "string",
+                        "description": "Caller's email address",
+                    },
+                    "phone_number": {
+                        "type": "string",
+                        "description": "Caller's phone number",
                     },
                     "key_learnings": {
                         "type": "string",
-                        "description": "Key information learned during the call (e.g., current pain points, CRM used, team size)",
+                        "description": "Key notes or learnings (CRM used, team size, main pain points)",
                     },
                 },
-                "required": ["key_learnings"],
+                "required": [],
             },
         },
     },
@@ -46,20 +57,32 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "book_followup",
-            "description": "Book a follow-up or demo call. Call the moment a specific day/time is agreed upon.",
+            "description": "Book a demo/follow-up call. Call ONLY after obtaining the caller's name, company name, email, phone number, and agreed time.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "datetime_description": {
                         "type": "string",
-                        "description": "When the follow-up is scheduled, in natural language (e.g., 'Tuesday 2pm', 'next Thursday morning')",
+                        "description": "Agreed day and time (e.g., 'Thursday at 2pm')",
                     },
-                    "contact_info": {
+                    "contact_name": {
                         "type": "string",
-                        "description": "Contact info for the follow-up (phone number, email), if provided",
+                        "description": "Caller's name",
+                    },
+                    "company_name": {
+                        "type": "string",
+                        "description": "Caller's business/company name",
+                    },
+                    "email": {
+                        "type": "string",
+                        "description": "Caller's email address",
+                    },
+                    "phone_number": {
+                        "type": "string",
+                        "description": "Caller's phone number",
                     },
                 },
-                "required": ["datetime_description"],
+                "required": ["datetime_description", "contact_name", "company_name", "email", "phone_number"],
             },
         },
     },
@@ -97,7 +120,7 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "end_call",
-            "description": "End the call cleanly. Call this after set_call_outcome to close the session.",
+            "description": "End the WebRTC call session automatically. Must be called immediately whenever the user says goodbye, bye, gotta go, talk later, indicates the call is over, or right after set_call_outcome.",
             "parameters": {
                 "type": "object",
                 "properties": {},
@@ -106,6 +129,22 @@ TOOL_SCHEMAS = [
         },
     },
 ]
+
+
+def get_tools_schema() -> ToolsSchema:
+    """Return tools converted to Pipecat FunctionSchema objects inside a ToolsSchema."""
+    standard_tools = []
+    for tool in TOOL_SCHEMAS:
+        fn = tool["function"]
+        standard_tools.append(
+            FunctionSchema(
+                name=fn["name"],
+                description=fn["description"],
+                properties=fn.get("parameters", {}).get("properties", {}),
+                required=fn.get("parameters", {}).get("required", []),
+            )
+        )
+    return ToolsSchema(standard_tools=standard_tools)
 
 
 # ---------------------------------------------------------------------------
@@ -128,11 +167,22 @@ async def handle_log_lead(
         return
 
     try:
+        email = arguments.get("email", "")
+        phone = arguments.get("phone_number", "")
+        learnings = arguments.get("key_learnings", "")
+        
+        extra_details = []
+        if email: extra_details.append(f"Email: {email}")
+        if phone: extra_details.append(f"Phone: {phone}")
+        if learnings: extra_details.append(learnings)
+        
+        full_learnings = " | ".join(extra_details) if extra_details else None
+
         lead = db.upsert_lead(
             call_id=call_id,
             business_name=arguments.get("business_name"),
             contact_name=arguments.get("contact_name"),
-            key_learnings=arguments.get("key_learnings"),
+            key_learnings=full_learnings,
         )
         if lead:
             await result_callback({"status": "success", "message": "Lead information logged."})
@@ -159,15 +209,25 @@ async def handle_book_followup(
         return
 
     try:
+        contact_name = arguments.get("contact_name")
+        company_name = arguments.get("company_name")
+        email = arguments.get("email")
+        phone = arguments.get("phone_number")
+        datetime_desc = arguments.get("datetime_description")
+
+        contact_details = f"Email: {email or 'N/A'}, Phone: {phone or 'N/A'}"
+
         lead = db.upsert_lead(
             call_id=call_id,
-            followup_datetime=arguments.get("datetime_description"),
-            key_learnings=f"Follow-up contact: {arguments.get('contact_info', 'not provided')}",
+            business_name=company_name,
+            contact_name=contact_name,
+            followup_datetime=datetime_desc,
+            key_learnings=contact_details,
         )
         if lead:
             await result_callback({
                 "status": "success",
-                "message": f"Follow-up booked for {arguments.get('datetime_description')}.",
+                "message": f"Follow-up demo booked for {datetime_desc} with {contact_name} ({company_name}).",
             })
         else:
             await result_callback({"status": "noted_locally", "message": "Follow-up noted."})
@@ -246,10 +306,11 @@ async def handle_end_call(
         except Exception as e:
             logger.error(f"end_call db update failed: {e}")
 
-    # Signal the pipeline to stop — this is handled by the pipeline runner
-    # by setting a flag that the pipeline checks
+    # Allow 3.5 seconds for TTS and WebRTC transport audio buffer to finish playing
+    # the concluding statement to the caller before cancelling the task.
     if hasattr(context, "_pipeline_task"):
         try:
+            await asyncio.sleep(3.5)
             await context._pipeline_task.cancel()
         except Exception as e:
             logger.error(f"Failed to cancel pipeline task: {e}")

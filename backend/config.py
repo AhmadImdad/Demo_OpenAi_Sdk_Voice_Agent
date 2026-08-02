@@ -21,9 +21,12 @@ def _require(name: str) -> str:
 
 
 # --- Groq (STT + LLM) ---
-GROQ_API_KEY: str = _require("GROQ_API_KEY")
-GROQ_STT_MODEL: str = os.getenv("GROQ_STT_MODEL", "whisper-large-v3-turbo")
-GROQ_LLM_MODEL: str = os.getenv("GROQ_LLM_MODEL", "llama-3.1-8b-instant")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_STT_MODEL = os.getenv("GROQ_STT_MODEL", "whisper-large-v3-turbo")
+GROQ_LLM_MODEL = os.getenv("GROQ_LLM_MODEL", "llama-3.1-8b-instant")
+
+GEMINI_API_KEY: str = _require("GEMINI_API_KEY")
+GEMINI_LLM_MODEL = os.getenv("GEMINI_LLM_MODEL", "gemini-3.5-flash-lite")
 GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
 
 # --- Deepgram (TTS) ---
