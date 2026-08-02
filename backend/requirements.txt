@@ -1,0 +1,8 @@
+# Backend dependencies
+fastapi==0.115.*
+uvicorn[standard]==0.34.*
+python-dotenv==1.1.*
+supabase==2.*
+openai-agents>=0.1
+pipecat-ai[webrtc,groq,deepgram,silero]>=0.0.105,<1.0.0
+pipecat-ai[soundfile]

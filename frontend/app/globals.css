@@ -1,0 +1,238 @@
+@import "tailwindcss";
+
+/* ============================================================
+   ELITE AI · DISPATCH — Design System
+   Field-dispatch tool aesthetic: work-order tickets, carbon-copy pads.
+   Color tokens from Section 6.1, typography from Section 6.2.
+   ============================================================ */
+
+/* --- Color Tokens --- */
+:root {
+  --color-paper:          #F7F8F6;
+  --color-ink:            #1C2321;
+  --color-ink-muted:      #5B645E;
+  --color-line:           #D8DCD6;
+  --color-accent:         #EC7A08;
+  --color-accent-hover:   #D66E07;
+  --color-success:        #1F6F5C;
+  --color-warning:        #C08A1E;
+  --color-danger:         #B3402F;
+  --color-neutral-status: #7A8079;
+}
+
+/* --- Tailwind v4 Theme Registration --- */
+@theme inline {
+  --color-paper:          var(--color-paper);
+  --color-ink:            var(--color-ink);
+  --color-ink-muted:      var(--color-ink-muted);
+  --color-line:           var(--color-line);
+  --color-accent:         var(--color-accent);
+  --color-accent-hover:   var(--color-accent-hover);
+  --color-success:        var(--color-success);
+  --color-warning:        var(--color-warning);
+  --color-danger:         var(--color-danger);
+  --color-neutral-status: var(--color-neutral-status);
+
+  --font-sans: var(--font-ibm-plex-sans);
+  --font-mono: var(--font-ibm-plex-mono);
+}
+
+/* --- Base Styles --- */
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* --- Monospace Eyebrow Labels --- */
+.eyebrow {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+/* --- Intake Card (work-order slip) --- */
+.intake-card {
+  border: 2px dashed var(--color-line);
+  border-radius: 2px;
+  padding: 1.25rem;
+  background-color: white;
+}
+
+/* --- Lead Ticket --- */
+.lead-ticket {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--color-line);
+  border-radius: 2px;
+  background-color: white;
+  transition: border-color 0.15s ease;
+}
+
+.lead-ticket:hover {
+  border-color: var(--color-ink-muted);
+}
+
+/* Slide-in animation for new lead tickets (real-time) */
+@keyframes slide-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lead-ticket-enter {
+  animation: slide-fade-in 200ms ease-out;
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .lead-ticket-enter {
+    animation: none;
+  }
+}
+
+/* --- Buttons --- */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.5rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: white;
+  background-color: var(--color-accent);
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-primary:hover {
+  background-color: var(--color-accent-hover);
+}
+
+.btn-primary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.5rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: white;
+  background-color: var(--color-danger);
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-danger:hover {
+  background-color: #9a3628;
+}
+
+.btn-danger:focus-visible {
+  outline: 2px solid var(--color-danger);
+  outline-offset: 2px;
+}
+
+/* --- Live Status Dot --- */
+.live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-success);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
+
+/* --- Focus Ring (accessibility floor 6.5) --- */
+*:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Remove default outline only when not using keyboard */
+*:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* --- Navigation Link --- */
+.nav-link {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+  text-decoration: none;
+  padding: 0.25rem 0;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.nav-link:hover {
+  color: var(--color-ink);
+}
+
+.nav-link-active {
+  color: var(--color-ink);
+  border-bottom-color: var(--color-accent);
+}
+
+/* --- Scrollbar (subtle) --- */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-line);
+  border-radius: 2px;
+}
+
+/* --- Screen Reader Only --- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
