@@ -49,7 +49,7 @@ def _make_end_call() -> str:
 
 # Build the Agent object
 elite_agent = Agent(
-    name="Alex",
+    name="Maya",
     instructions=SYSTEM_PROMPT,
     model=GROQ_LLM_MODEL,
     tools=[

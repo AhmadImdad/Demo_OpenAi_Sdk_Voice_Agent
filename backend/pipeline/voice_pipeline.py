@@ -16,9 +16,11 @@ from typing import Any
 
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.task import PipelineParams, PipelineTask
-from pipecat.processors.aggregators.openai_llm_context import OpenAILLMContext
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.frames.frames import LLMRunFrame
+from pipecat.services.google.llm import GoogleLLMService
 from pipecat.services.deepgram.tts import DeepgramTTSService
-from pipecat.services.groq.llm import GroqLLMService
 from pipecat.services.groq.stt import GroqSTTService
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.audio.vad.silero import SileroVADAnalyzer
@@ -31,12 +33,13 @@ from pipecat.services.tts_service import TextAggregationMode
 from config import (
     GROQ_API_KEY,
     GROQ_STT_MODEL,
-    GROQ_LLM_MODEL,
+    GEMINI_API_KEY,
+    GEMINI_LLM_MODEL,
     DEEPGRAM_API_KEY,
     DEEPGRAM_TTS_VOICE,
 )
 from agent.system_prompt import SYSTEM_PROMPT
-from agent.tools import TOOL_SCHEMAS, register_tools
+from agent.tools import get_tools_schema, register_tools
 from db import supabase_client as db
 
 logger = logging.getLogger(__name__)
@@ -63,7 +66,7 @@ async def create_pipeline(
             mixer = SoundfileMixer(
                 sound_files={"office": _OFFICE_NOISE_PATH},
                 default_sound="office",
-                volume=0.15,
+                volume=0.35,
                 loop=True,
             )
         except Exception as e:
@@ -97,15 +100,12 @@ async def create_pipeline(
         ),
     )
 
-    # --- LLM (Groq, OpenAI-compatible) ---
-    # Cap max_completion_tokens to force short, punchy responses
-    # and reduce token burn + latency. Temperature 1.0 for natural variation.
-    llm = GroqLLMService(
-        api_key=GROQ_API_KEY,
-        settings=GroqLLMService.Settings(
-            model=GROQ_LLM_MODEL,
+    # --- LLM (Google Gemini 3.5 Flash Lite — fastest free model) ---
+    llm = GoogleLLMService(
+        api_key=GEMINI_API_KEY,
+        settings=GoogleLLMService.Settings(
+            model=GEMINI_LLM_MODEL,
             temperature=1.0,
-            max_completion_tokens=200,
         ),
     )
 
@@ -130,11 +130,11 @@ async def create_pipeline(
         },
     ]
 
-    context = OpenAILLMContext(messages=messages, tools=TOOL_SCHEMAS)
+    context = LLMContext(messages=messages, tools=get_tools_schema())
     # Attach call_id to context so tool handlers can access it
     context._call_id = call_id
 
-    context_aggregator = llm.create_context_aggregator(context)
+    context_aggregator = LLMContextAggregatorPair(context=context)
 
     # --- Transcript Processor ---
     transcript = TranscriptProcessor()
@@ -181,7 +181,7 @@ async def create_pipeline(
     async def on_client_connected(transport, client):
         """When the user connects, have the agent start speaking."""
         logger.info(f"Participant joined call {call_id}")
-        await task.queue_frames([context_aggregator.user().get_context_frame()])
+        await task.queue_frames([LLMRunFrame()])
 
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
